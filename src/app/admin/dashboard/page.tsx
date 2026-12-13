@@ -1,6 +1,5 @@
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { signOut } from "@/app/login/actions";
 
 export default async function Dashboard() {
   const me = await requireUser("admin");
@@ -9,11 +8,12 @@ export default async function Dashboard() {
   const [on, off] = await Promise.all([count(true), count(false)]);
   return (
     <main>
-      <h1 className="text-2xl font-bold">Panel administrativo</h1>
-      <p className="mt-2">{me.full_name}</p>
-      <p className="mt-4">Estudiantes activos: <b>{on.count ?? 0}</b></p>
-      <p>Estudiantes inactivos: <b>{off.count ?? 0}</b></p>
-      <form action={signOut}><button className="mt-4 underline">Cerrar sesión</button></form>
+      <h1 className="text-2xl font-bold">Hola, {me.full_name}</h1>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {[["Estudiantes activos", on.count], ["Estudiantes inactivos", off.count]].map(([label, n]) => (
+          <p key={label} className="card">{label}<b className="block text-4xl text-brand">{n ?? 0}</b></p>
+        ))}
+      </div>
     </main>
   );
 }

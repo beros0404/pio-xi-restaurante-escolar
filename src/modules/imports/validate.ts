@@ -1,3 +1,4 @@
+import { gradeCode } from "../students/grade.ts";
 export type RawRow = { line: number; codigo: string; nombres: string; apellidos: string; grado: string; activo: string };
 export type Existing = { id: string; student_code: string; first_name: string; last_name: string; grade_id: number };
 type Data = { first_name: string; last_name: string; grade_id: number; active?: boolean };
@@ -11,6 +12,10 @@ const norm = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/\
 
 export function validate(rows: RawRow[], grades: { id: number; name: string }[], students: Existing[]): Result[] {
   const gradeIds = new Map(grades.map((g) => [norm(g.name).replace(/ /g, ""), g.id]));
+  for (const g of grades) {
+    const code = gradeCode(g.name);
+    if (code) gradeIds.set(code, g.id).set(String(Number(code)), g.id); // Excel quita los ceros iniciales
+  }
   const byCode = new Map(students.map((s) => [s.student_code, s]));
   const key = (first: string, last: string, grade: number) => `${norm(first)}|${norm(last)}|${grade}`;
   const names = new Set(students.map((s) => key(s.first_name, s.last_name, s.grade_id)));

@@ -67,7 +67,7 @@ export function Importer() {
       {results && (
         <>
           <p className="my-2">Filas: {results.length}. Nuevos: {count("new")}. A actualizar: {count("update")}. Omitidos: {count("skip")}. Con error: {count("error")}.</p>
-          <button disabled={busy || count("new") + count("update") === 0} onClick={confirm} className="rounded bg-blue-800 p-2 text-white disabled:opacity-50">Confirmar importación</button>
+          <button disabled={busy || count("new") + count("update") === 0} onClick={confirm} className="btn disabled:opacity-50">Confirmar importación</button>
           <ul className="mt-3 max-h-96 overflow-auto text-sm">
             {results.map((r) => (
               <li key={r.line} className={r.kind === "error" ? "text-red-600" : ""}>
