@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const items = [["dashboard", "Inicio"], ["estudiantes", "Estudiantes"], ["grados", "Grados"], ["importaciones", "Importar"], ["usuarios", "Usuarios"]];
+const items = [["dashboard", "Inicio"], ["estudiantes", "Estudiantes"], ["grados", "Grados"], ["importaciones", "Importar"], ["fotos", "Fotos"], ["usuarios", "Usuarios"]];
 
 export function Menu() {
   const path = usePathname();
@@ -17,6 +17,7 @@ export function Menu() {
           </Link>
         );
       })}
+      <Link href="/ingreso/registrar" className="rounded-lg px-3 py-2 font-semibold whitespace-nowrap text-white hover:bg-white/15">Registrar</Link>
     </nav>
   );
 }
