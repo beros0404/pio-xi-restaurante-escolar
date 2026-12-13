@@ -1,8 +1,7 @@
-export default function Home() {
-  return (
-    <main className="mx-auto max-w-md p-6">
-      <h1 className="text-3xl font-bold">PIO XI</h1>
-      <p className="mt-2">Ingresos al restaurante escolar. Proyecto en preparación.</p>
-    </main>
-  );
+import { redirect } from "next/navigation";
+import { requireUser } from "@/lib/auth";
+
+export default async function Home() {
+  const profile = await requireUser();
+  redirect(profile.role === "admin" ? "/admin/dashboard" : "/ingreso/registrar");
 }
