@@ -7,7 +7,7 @@ export function StudentForm({ grades, student }: { grades: { id: number; name: s
   return (
     <form action={saveStudent} className="grid gap-2 sm:grid-cols-2">
       <input type="hidden" name="id" value={student?.id ?? ""} />
-      <input name="student_code" required pattern="[A-Za-z0-9\-]+" placeholder="Código" aria-label="Código" defaultValue={student?.student_code} className={field} />
+      <p className="p-2">{student ? `Código: ${student.student_code}` : "El código se asigna al guardar"}</p>
       <select name="grade_id" required aria-label="Grado" defaultValue={student?.grade_id ?? ""} className={field}>
         <option value="" disabled>Grado</option>
         {grades.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}

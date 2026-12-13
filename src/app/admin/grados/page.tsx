@@ -4,7 +4,7 @@ import { addGrade, toggleGrade } from "../actions";
 export default async function Grades({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
   const { msg } = await searchParams;
   const db = await createClient();
-  const { data } = await db.from("grades").select("*").order("academic_year", { ascending: false }).order("name");
+  const { data } = await db.from("grades").select("*").order("academic_year", { ascending: false }).order("sort_order");
   const field = "rounded border border-gray-400 p-2";
   return (
     <main>

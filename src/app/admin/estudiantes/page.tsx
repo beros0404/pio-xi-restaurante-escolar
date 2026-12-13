@@ -10,7 +10,7 @@ export default async function Students({ searchParams }: { searchParams: Promise
   if (term) query = query.or(`student_code.ilike.%${term}%,first_name.ilike.%${term}%,last_name.ilike.%${term}%`);
   const [{ data: students }, { data: grades }] = await Promise.all([
     query,
-    db.from("grades").select("id, name").eq("active", true).order("name"),
+    db.from("grades").select("id, name").eq("active", true).order("sort_order"),
   ]);
   return (
     <main>

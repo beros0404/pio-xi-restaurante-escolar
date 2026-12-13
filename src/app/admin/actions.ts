@@ -16,14 +16,18 @@ export async function saveStudent(f: FormData) {
   const db = await createClient();
   const id = text(f, "id");
   const row = {
-    student_code: text(f, "student_code"),
     first_name: text(f, "first_name"),
     last_name: text(f, "last_name"),
     grade_id: Number(f.get("grade_id")),
     active: f.get("active") === "on",
   };
-  const { error } = id ? await db.from("students").update(row).eq("id", id) : await db.from("students").insert(row);
-  done("/admin/estudiantes", error);
+  if (id) {
+    const { error } = await db.from("students").update(row).eq("id", id);
+    done("/admin/estudiantes", error);
+  }
+  const { data, error } = await db.from("students").insert(row).select("id").single();
+  if (error) done("/admin/estudiantes", error);
+  redirect(`/admin/estudiantes/${data.id}`); // para subir la foto enseguida
 }
 
 export async function addGrade(f: FormData) {
