@@ -9,6 +9,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <Link href="/admin/dashboard">Inicio</Link>
         <Link href="/admin/estudiantes">Estudiantes</Link>
         <Link href="/admin/grados">Grados</Link>
+        <Link href="/admin/importaciones">Importar</Link>
         <Link href="/admin/usuarios">Usuarios</Link>
       </nav>
       {children}
