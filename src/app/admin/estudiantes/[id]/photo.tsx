@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { FilePicker } from "@/components/file-picker";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -21,9 +22,7 @@ export function PhotoUpload({ studentId, url }: { studentId: string; url?: strin
   const router = useRouter();
   const [status, setStatus] = useState("");
 
-  async function upload(input: HTMLInputElement) {
-    const file = input.files?.[0];
-    if (!file) return;
+  async function upload(file: File) {
     setStatus("Subiendo…");
     try {
       const blob = await shrink(file);
@@ -37,7 +36,6 @@ export function PhotoUpload({ studentId, url }: { studentId: string; url?: strin
     } catch {
       setStatus("No se pudo subir la foto. Prueba con una imagen JPG o PNG.");
     }
-    input.value = "";
   }
 
   return (
@@ -45,7 +43,7 @@ export function PhotoUpload({ studentId, url }: { studentId: string; url?: strin
       <h2 className="font-bold">Fotografía</h2>
       {/* eslint-disable-next-line @next/next/no-img-element -- enlace firmado temporal */}
       {url ? <img src={url} alt="Foto del estudiante" width={150} height={200} className="my-2 rounded" /> : <p>Sin foto.</p>}
-      <input type="file" accept="image/*" aria-label="Subir foto" onChange={(e) => upload(e.currentTarget)} />
+      <FilePicker label={url ? "Cambiar foto" : "Subir foto"} accept="image/*" disabled={status === "Subiendo…"} onPick={upload} />
       <p role="status">{status}</p>
     </section>
   );

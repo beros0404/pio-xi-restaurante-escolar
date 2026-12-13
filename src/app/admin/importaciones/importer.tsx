@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { FilePicker } from "@/components/file-picker";
 import { useRouter } from "next/navigation";
 import { readSheet } from "read-excel-file/browser";
 import type { RawRow, Result } from "@/modules/imports/validate";
@@ -28,10 +29,7 @@ export function Importer() {
   const [busy, setBusy] = useState(false);
   const count = (kind: Result["kind"]) => results?.filter((r) => r.kind === kind).length ?? 0;
 
-  async function choose(input: HTMLInputElement) {
-    const picked = input.files?.[0];
-    input.value = "";
-    if (!picked) return;
+  async function choose(picked: File) {
     setResults(undefined);
     setMessage("");
     setBusy(true);
@@ -61,7 +59,7 @@ export function Importer() {
 
   return (
     <section className="my-4">
-      <input type="file" accept=".xlsx" aria-label="Archivo Excel" disabled={busy} onChange={(e) => choose(e.currentTarget)} />
+      <FilePicker label="Elegir archivo Excel" accept=".xlsx" disabled={busy} onPick={choose} />
       {busy && <p>Procesando…</p>}
       <p role="status" className="font-semibold">{message}</p>
       {results && (
