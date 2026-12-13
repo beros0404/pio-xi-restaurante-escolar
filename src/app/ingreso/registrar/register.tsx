@@ -6,6 +6,8 @@ import { gradeLabel } from "@/modules/students/grade";
 type Found = { eventId: string; code: string; name: string; grade: string; active: boolean; photo?: string };
 type Notice = { ok: boolean; text: string };
 
+const norm = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+
 // randomUUID solo existe en HTTPS o localhost
 function uuid() {
   const b = crypto.getRandomValues(new Uint8Array(16));
@@ -44,6 +46,7 @@ export function Register({ userId }: { userId: string }) {
   const [found, setFound] = useState<Found>();
   const [notice, setNotice] = useState<Notice>();
   const [busy, setBusy] = useState(false);
+  const [list, setList] = useState<store.Student[]>([]);
   const [online, setOnline] = useState(true);
   const [ready, setReady] = useState("Actualizando estudiantes…");
   const [pending, setPending] = useState<store.Pending[]>([]);
@@ -62,7 +65,9 @@ export function Register({ userId }: { userId: string }) {
       } catch {
         // Se sigue con la copia guardada
       }
-      const total = (await store.students()).length;
+      const saved = await store.students();
+      setList(saved);
+      const total = saved.length;
       setReady(total ? `${total} estudiantes guardados en este equipo` : "Conéctate a Internet para descargar los estudiantes");
       if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
       await navigator.serviceWorker.register("/sw.js");
@@ -94,24 +99,32 @@ export function Register({ userId }: { userId: string }) {
     input.current?.focus();
   }
 
+  // Coincide por comienzo del código o por partes del nombre, en cualquier orden y sin tildes
+  const term = norm(code);
+  const matches = !term || found ? [] : list.filter((x) =>
+    x.code.startsWith(term) || term.split(/\s+/).every((word) => norm(x.name).includes(word)));
+
+  async function choose(student: store.Student) {
+    setNotice(undefined);
+    const saved = await store.photo(student.id);
+    setCode(student.code);
+    setFound({ ...student, eventId: uuid(), photo: saved && URL.createObjectURL(saved.blob) });
+  }
+
   async function search(e: React.FormEvent) {
     e.preventDefault();
-    if (!code.trim() || busy) return;
-    setBusy(true);
-    setNotice(undefined);
-    setFound(undefined);
-    const find = async () => (await store.students()).find((x) => x.code === code.trim());
-    let student = await find();
-    if (!student && navigator.onLine) {
+    if (!term || busy) return;
+    let pick = list.find((x) => x.code === term) ?? (matches.length === 1 ? matches[0] : undefined);
+    if (!pick && !matches.length && navigator.onLine) {
+      setBusy(true);
       await store.download().catch(() => {});
-      student = await find();
+      const fresh = await store.students();
+      setList(fresh);
+      setBusy(false);
+      pick = fresh.find((x) => x.code === term);
     }
-    if (!student) show(false, "No existe un estudiante con ese código en este equipo.");
-    else {
-      const saved = await store.photo(student.id);
-      setFound({ ...student, eventId: uuid(), photo: saved && URL.createObjectURL(saved.blob) });
-    }
-    setBusy(false);
+    if (pick) await choose(pick);
+    else if (!matches.length) show(false, "No hay coincidencias en este equipo.");
   }
 
   async function register() {
@@ -149,10 +162,23 @@ export function Register({ userId }: { userId: string }) {
         <b>{online ? "Con conexión" : "Sin conexión"}</b>. Por enviar: {pending.filter((p) => !p.problem).length}. {ready}.
       </p>
       <form onSubmit={search} className="flex gap-2">
-        <input ref={input} autoFocus value={code} inputMode="numeric" autoComplete="off" aria-label="Código del estudiante" placeholder="Código"
+        <input ref={input} autoFocus value={code} autoComplete="off" aria-label="Código o nombre del estudiante" placeholder="Código o nombre"
           onChange={(e) => { setCode(e.target.value); setFound(undefined); }} className="min-w-0 flex-1 text-2xl" />
         <button className="btn" disabled={busy}>Buscar</button>
       </form>
+      {matches.length > 0 && (
+        <ul className="card divide-y text-left">
+          {matches.slice(0, 8).map((m) => (
+            <li key={m.id}>
+              <button type="button" onClick={() => choose(m)} className="w-full py-3 text-left">
+                <b>{m.name}</b>
+                <span className="block text-sm">{m.code}, {gradeLabel(m.grade)}{!m.active && ", inactivo"}</span>
+              </button>
+            </li>
+          ))}
+          {matches.length > 8 && <li className="py-2 text-sm">Hay {matches.length - 8} más. Escribe algo más para afinar.</li>}
+        </ul>
+      )}
       {notice && (
         <p role="alert" className={`rounded-xl p-4 text-xl font-bold text-white ${notice.ok ? "bg-green-700" : "bg-red-700"}`}>{notice.text}</p>
       )}
