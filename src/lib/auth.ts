@@ -7,7 +7,7 @@ export async function requireUser(role?: "admin") {
   if (!auth.user) redirect("/login");
   const { data: profile } = await supabase
     .from("profiles")
-    .select("full_name, role, active")
+    .select("id, full_name, role, active")
     .eq("id", auth.user.id)
     .single();
   if (!profile?.active) redirect("/login?error=perfil");
