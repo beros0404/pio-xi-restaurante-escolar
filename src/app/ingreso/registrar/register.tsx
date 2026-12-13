@@ -1,6 +1,6 @@
 "use client";
-import { useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import * as store from "@/lib/offline/store";
 import { gradeLabel } from "@/modules/students/grade";
 
 type Found = { eventId: string; code: string; name: string; grade: string; active: boolean; photo?: string };
@@ -38,12 +38,50 @@ function beep(ok: boolean) {
   }
 }
 
-export function Register() {
+export function Register({ userId }: { userId: string }) {
   const input = useRef<HTMLInputElement>(null);
   const [code, setCode] = useState("");
   const [found, setFound] = useState<Found>();
   const [notice, setNotice] = useState<Notice>();
   const [busy, setBusy] = useState(false);
+  const [online, setOnline] = useState(true);
+  const [ready, setReady] = useState("Actualizando estudiantes…");
+  const [pending, setPending] = useState<store.Pending[]>([]);
+
+  const refresh = useCallback(async () => {
+    setOnline(navigator.onLine);
+    await store.sync(userId);
+    setPending(await store.queue());
+  }, [userId]);
+
+  useEffect(() => {
+    async function start() {
+      await refresh();
+      try {
+        await store.download();
+      } catch {
+        // Se sigue con la copia guardada
+      }
+      const total = (await store.students()).length;
+      setReady(total ? `${total} estudiantes guardados en este equipo` : "Conéctate a Internet para descargar los estudiantes");
+      if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
+      await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.ready;
+      // Lo que se cargó antes de activarse el service worker
+      const assets = performance.getEntriesByType("resource").map((r) => r.name).filter((n) => n.startsWith(`${location.origin}/_next/`) && !n.includes("?_rsc"));
+      const cache = await caches.open("pio-v1");
+      await Promise.allSettled([location.pathname, "/escudo.png", ...assets].map((u) => cache.add(u)));
+    }
+    void start();
+    const timer = setInterval(refresh, 30000);
+    window.addEventListener("online", refresh);
+    window.addEventListener("offline", refresh);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("offline", refresh);
+    };
+  }, [refresh]);
 
   function show(ok: boolean, text: string) {
     setNotice({ ok, text });
@@ -62,18 +100,16 @@ export function Register() {
     setBusy(true);
     setNotice(undefined);
     setFound(undefined);
-    const db = createClient();
-    const { data, error } = await db.from("students")
-      .select("id, student_code, first_name, last_name, active, grades(name)")
-      .eq("student_code", code.trim()).maybeSingle();
-    if (error) show(false, "No se pudo consultar. Revisa la conexión.");
-    else if (!data) show(false, "No existe un estudiante con ese código.");
+    const find = async () => (await store.students()).find((x) => x.code === code.trim());
+    let student = await find();
+    if (!student && navigator.onLine) {
+      await store.download().catch(() => {});
+      student = await find();
+    }
+    if (!student) show(false, "No existe un estudiante con ese código en este equipo.");
     else {
-      const signed = await db.storage.from("student-photos").createSignedUrl(data.id, 120);
-      setFound({
-        eventId: uuid(), code: data.student_code, name: `${data.first_name} ${data.last_name}`,
-        grade: (data.grades as unknown as { name: string }).name, active: data.active, photo: signed.data?.signedUrl,
-      });
+      const saved = await store.photo(student.id);
+      setFound({ ...student, eventId: uuid(), photo: saved && URL.createObjectURL(saved.blob) });
     }
     setBusy(false);
   }
@@ -81,24 +117,37 @@ export function Register() {
   async function register() {
     if (!found || busy) return;
     setBusy(true);
-    const { data, error } = await createClient().rpc("register_attendance", {
-      p_event_id: found.eventId, p_code: found.code, p_device_id: deviceId(),
-    });
+    const item = { eventId: found.eventId, code: found.code, name: found.name, at: new Date().toISOString(), userId, deviceId: deviceId() };
+    const day = (d: string) => new Date(d).toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+    try {
+      if (!navigator.onLine) throw new Error("sin red");
+      const data = await store.send(item, false);
+      const at = data.at ? new Date(data.at).toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "numeric", minute: "2-digit" }) : "";
+      const messages: Record<string, string> = {
+        confirmed: `Ingreso registrado: ${found.name}`,
+        rejected_duplicate: `${found.name} ya ingresó hoy a las ${at}`,
+        rejected_inactive: `${found.name} está inactivo`,
+        device_blocked: "Este equipo está bloqueado",
+      };
+      show(data.status === "confirmed", messages[data.status] ?? "No se registró.");
+    } catch {
+      if (!found.active) show(false, `${found.name} está inactivo`);
+      else if ((await store.queue()).some((p) => p.code === found.code && day(p.at) === day(item.at))) show(false, `${found.name} ya está en la lista de hoy`);
+      else {
+        await store.enqueue(item);
+        show(true, `Guardado sin conexión: ${found.name}`);
+      }
+    }
+    await refresh();
     setBusy(false);
-    if (error) return show(false, "No se registró. Revisa la conexión y vuelve a intentar.");
-    const at = data.at ? new Date(data.at).toLocaleTimeString("es-CO", { timeZone: "America/Bogota", hour: "numeric", minute: "2-digit" }) : "";
-    const messages: Record<string, string> = {
-      confirmed: `Ingreso registrado: ${found.name}`,
-      rejected_duplicate: `${found.name} ya ingresó hoy a las ${at}`,
-      rejected_inactive: `${found.name} está inactivo`,
-      device_blocked: "Este equipo está bloqueado",
-    };
-    show(data.status === "confirmed", messages[data.status] ?? "No se registró.");
     reset();
   }
 
   return (
     <div className="space-y-4">
+      <p className="text-sm">
+        <b>{online ? "Con conexión" : "Sin conexión"}</b>. Por enviar: {pending.filter((p) => !p.problem).length}. {ready}.
+      </p>
       <form onSubmit={search} className="flex gap-2">
         <input ref={input} autoFocus value={code} inputMode="numeric" autoComplete="off" aria-label="Código del estudiante" placeholder="Código"
           onChange={(e) => { setCode(e.target.value); setFound(undefined); }} className="min-w-0 flex-1 text-2xl" />
@@ -117,6 +166,12 @@ export function Register() {
           <button onClick={reset} className="mt-3 underline">Cancelar</button>
         </div>
       )}
+      {pending.filter((p) => p.problem).map((p) => (
+        <div key={p.eventId} className="card text-left text-red-700">
+          {p.name}: {({ rejected_duplicate: "ya tenía ingreso", rejected_inactive: "inactivo", needs_review: "revisar hora", device_blocked: "equipo bloqueado" } as Record<string, string>)[p.problem!] ?? "no se registró"}{" "}
+          <button className="underline" onClick={() => store.dismiss(p.eventId).then(refresh)}>Entendido</button>
+        </div>
+      ))}
     </div>
   );
 }

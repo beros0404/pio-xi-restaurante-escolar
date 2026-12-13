@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { requireUser } from "@/lib/auth";
-import { signOut } from "@/app/login/actions";
+import { LogoutButton } from "@/components/logout-button";
 import { Menu } from "./menu";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -13,10 +13,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <p className="font-bold">PIO XI<span className="block text-xs font-normal">Restaurante escolar</span></p>
         </div>
         <Menu />
-        <form action={signOut} className="mt-3 text-sm text-white md:mt-auto">
+        <div className="mt-3 text-sm text-white md:mt-auto">
           <span className="mr-2 md:block">{me.full_name}</span>
-          <button className="underline">Cerrar sesión</button>
-        </form>
+          <LogoutButton />
+        </div>
       </aside>
       <div className="w-full max-w-4xl p-4 md:p-8">{children}</div>
     </div>
