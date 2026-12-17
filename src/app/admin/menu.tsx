@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const items = [["dashboard", "Inicio"], ["estudiantes", "Estudiantes"], ["grados", "Grados"], ["importaciones", "Importar"], ["fotos", "Fotos"], ["usuarios", "Usuarios"]];
+const items = [["dashboard", "Inicio"], ["estudiantes", "Estudiantes"], ["grados", "Grados"], ["importaciones", "Importar"], ["fotos", "Fotos"], ["reportes", "Reportes"], ["usuarios", "Usuarios"]];
 
 export function Menu() {
   const path = usePathname();

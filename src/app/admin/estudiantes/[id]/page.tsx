@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { StudentForm } from "../form";
 import { PhotoUpload } from "./photo";
+import { History } from "./history";
 
 export default async function EditStudent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -20,6 +21,7 @@ export default async function EditStudent({ params }: { params: Promise<{ id: st
       <h1 className="mb-3 text-2xl font-bold">Editar estudiante</h1>
       <StudentForm grades={grades ?? []} student={student} />
       <PhotoUpload studentId={student.id} url={signed?.signedUrl} />
+      <History studentId={student.id} />
     </main>
   );
 }
